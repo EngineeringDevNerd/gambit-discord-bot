@@ -1,0 +1,32 @@
+{
+  "name": "gambit-discord-bot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "config": {
+    "applicationId": "PASTE_YOUR_APPLICATION_ID"
+  },
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "register": "node scripts/register-commands.mjs",
+    "db:migrate": "wrangler d1 migrations apply gambit --remote",
+    "db:migrate:local": "wrangler d1 migrations apply gambit --local",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "chess.js": "^1.4.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261129.1",
+    "@types/node": "^22.20.7",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.169.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "workerd@1.20261201.1": true
+  }
+}
