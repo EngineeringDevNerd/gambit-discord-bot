@@ -13,7 +13,7 @@ binding = "DB"
 database_name = "gambit"
 # Replace this with the id that `npx wrangler d1 create gambit` prints.
 # It isn't a secret: it only works with the Cloudflare account that owns it.
-database_id = "PASTE_YOUR_DATABASE_ID"
+database_id = "54bf8469-271a-4b59-a107-2a82bd18edfb"
 
 # Every 10 minutes, end games whose clock or move deadline ran out, and clear
 # challenges nobody accepted within a day. Free plan includes this.
