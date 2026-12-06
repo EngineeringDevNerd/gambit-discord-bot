@@ -1,0 +1,25 @@
+name = "gambit-discord-bot"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+# The daily puzzle changes at midnight in this time zone. Use a name from
+# https://en.wikipedia.org/wiki/List_of_tz_database_time_zones, like
+# America/New_York or Europe/London.
+[vars]
+DAILY_TIME_ZONE = "America/Chicago"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "gambit"
+# Replace this with the id that `npx wrangler d1 create gambit` prints.
+# It isn't a secret: it only works with the Cloudflare account that owns it.
+database_id = "PASTE_YOUR_DATABASE_ID"
+
+# Every 10 minutes, end games whose clock or move deadline ran out, and clear
+# challenges nobody accepted within a day. Free plan includes this.
+[triggers]
+crons = ["*/10 * * * *"]
+
+# Keep the bot's logs so you can read them later in the Cloudflare dashboard.
+[observability]
+enabled = true
