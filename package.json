@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "config": {
-    "applicationId": "PASTE_YOUR_APPLICATION_ID"
+    "applicationId": "1579233595422146743"
   },
   "scripts": {
     "dev": "wrangler dev",
