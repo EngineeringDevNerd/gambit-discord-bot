@@ -42,6 +42,9 @@
   .clock { font: 600 18px ui-monospace, Menlo, Consolas, monospace; background: #1b1c20; padding: 3px 8px; border-radius: 6px; min-width: 70px; text-align: center; }
   .clock.run { background: var(--text); color: #1b1b1b; }
   .clock.low { background: var(--check); color: white; }
+  .grave { display: flex; flex-wrap: wrap; align-items: center; gap: 0; margin-top: 6px; min-height: 22px; }
+  .grave img { width: 24px; height: 24px; margin-right: -6px; filter: drop-shadow(0 0 1.5px rgba(255,255,255,.8)); }
+  .grave .lead { margin-left: 10px; color: var(--muted); font-size: 13px; font-weight: 600; }
   .turn { width: 10px; height: 10px; border-radius: 50%; flex: none; }
   #status { font-weight: 600; }
   #moves { color: var(--muted); font-size: 13px; max-height: 92px; overflow-y: auto; word-spacing: 2px; }
