@@ -1,4 +1,5 @@
-"""Pre-renders the chess pieces and the board's coordinate labels as small masks and writes src/pieces.ts.
+"""Pre-renders the chess pieces and the board's coordinate labels as small masks and writes src/pieces.ts,
+plus full-colour piece pictures for the board app in public/pieces/.
 
 The bot draws its board picture from these, so it needs no font or image
 library at run time. You only need this to change the piece style or size.
@@ -54,16 +55,31 @@ def piece(kind, white):
     else:
         # Dark piece; cut-outs shown as light lines.
         ink = holes
+    return alpha, ink
+
+
+def piece_mask(kind, white):
+    alpha, ink = piece(kind, white)
     a = alpha.resize((SQUARE, SQUARE), Image.LANCZOS).tobytes()
     k = ink.resize((SQUARE, SQUARE), Image.LANCZOS).tobytes()
     q = lambda v: round(v * (SHADES - 1) / 255)
     return bytes(q(a[i]) * SHADES + q(k[i]) for i in range(SQUARE * SQUARE))
 
 
+def piece_png(kind, white, size, path):
+    """Full-colour piece with transparency, for the board app."""
+    alpha, ink = piece(kind, white)
+    black, light = (28, 28, 28), (250, 250, 250)
+    rgb = Image.composite(Image.new("RGB", alpha.size, light), Image.new("RGB", alpha.size, black), ink)
+    rgba = rgb.convert("RGBA")
+    rgba.putalpha(alpha)
+    rgba.resize((size, size), Image.LANCZOS).save(path)
+
+
 out = {}
 for kind in "kqrbnp":
-    out["w" + kind] = base64.b64encode(piece(kind, True)).decode()
-    out["b" + kind] = base64.b64encode(piece(kind, False)).decode()
+    out["w" + kind] = base64.b64encode(piece_mask(kind, True)).decode()
+    out["b" + kind] = base64.b64encode(piece_mask(kind, False)).decode()
 
 lab_font = ImageFont.truetype(BOLD, LABEL_PX)
 labels = {}
@@ -93,3 +109,10 @@ lines = [
 ]
 (root / "src" / "pieces.ts").write_text("\n".join(lines))
 print("wrote src/pieces.ts")
+
+pieces_dir = root / "public" / "pieces"
+pieces_dir.mkdir(parents=True, exist_ok=True)
+for kind in "kqrbnp":
+    for color, white in (("w", True), ("b", False)):
+        piece_png(kind, white, 128, pieces_dir / f"{color}{kind}.png")
+print("wrote public/pieces/*.png")

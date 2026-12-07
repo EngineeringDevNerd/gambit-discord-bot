@@ -100,6 +100,7 @@ const commands = [
       { name: "resign", description: "Resign your game", type: SUBCOMMAND },
       { name: "cancel", description: "Take back your open challenge", type: SUBCOMMAND },
       { name: "games", description: "List all your games in this server", type: SUBCOMMAND },
+      { name: "open", description: "Open the drag-and-drop board", type: SUBCOMMAND },
       { name: "help", description: "How to play", type: SUBCOMMAND },
     ],
   },
@@ -145,6 +146,16 @@ const commands = [
 const url = guildId
   ? `https://discord.com/api/v10/applications/${appId}/guilds/${guildId}/commands`
   : `https://discord.com/api/v10/applications/${appId}/commands`;
+
+// Turning on Activities gives the app a "Launch" command (an Entry Point).
+// Discord refuses a global update that would delete it, so keep it.
+if (!guildId) {
+  const existing = await fetch(url, { headers: { authorization: `Bot ${token}` } });
+  if (existing.ok) {
+    const entry = (await existing.json()).find((c) => c.type === 4);
+    if (entry) commands.push(entry);
+  }
+}
 
 const res = await fetch(url, {
   method: "PUT",

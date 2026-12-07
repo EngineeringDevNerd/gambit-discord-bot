@@ -130,6 +130,18 @@ export class Store {
       .first<Game>();
   }
 
+  /** Games for the board app: everything in progress in this channel, plus ones that ended since `since` (so the final position stays up). */
+  async channelGames(channelId: string, since: number): Promise<Game[]> {
+    const res = await this.db
+      .prepare(
+        `SELECT * FROM games WHERE channel_id = ? AND (status = 'active' OR (status = 'finished' AND result != 'aborted' AND ended_at > ? AND started_at IS NOT NULL))
+         ORDER BY status = 'active' DESC, COALESCE(ended_at, started_at) DESC LIMIT 25`,
+      )
+      .bind(channelId, since)
+      .all<Game>();
+    return res.results;
+  }
+
   /** Your open challenge in this channel. */
   challengeBy(channelId: string, userId: string): Promise<Game | null> {
     return this.db
@@ -248,6 +260,14 @@ export class Store {
   activeRun(guildId: string, userId: string): Promise<PuzzleRun | null> {
     return this.db
       .prepare("SELECT * FROM puzzle_runs WHERE guild_id = ? AND user_id = ? AND status = 'active' ORDER BY id DESC LIMIT 1")
+      .bind(guildId, userId)
+      .first<PuzzleRun>();
+  }
+
+  /** Your newest puzzle run (in progress or finished), for the board app. */
+  latestRun(guildId: string, userId: string): Promise<PuzzleRun | null> {
+    return this.db
+      .prepare("SELECT * FROM puzzle_runs WHERE guild_id = ? AND user_id = ? ORDER BY id DESC LIMIT 1")
       .bind(guildId, userId)
       .first<PuzzleRun>();
   }

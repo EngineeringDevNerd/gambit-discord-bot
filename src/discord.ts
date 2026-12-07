@@ -17,6 +17,8 @@ export const ResponseType = {
   DEFERRED_UPDATE_MESSAGE: 6,
   UPDATE_MESSAGE: 7,
   AUTOCOMPLETE_RESULT: 8,
+  /** Open the app's Activity (the drag-and-drop board). */
+  LAUNCH_ACTIVITY: 12,
 } as const;
 
 export const EPHEMERAL = 1 << 6;
@@ -233,6 +235,26 @@ export function sendFollowUp(i: Interaction, body: MessageBody, files?: FileUplo
 /** Replace the original reply (or, for a button press, the message the button is on). */
 export function editOriginal(i: Interaction, body: MessageBody, files?: FileUpload[]): Promise<void> {
   return webhook(i, "PATCH", "/messages/@original", body, files);
+}
+
+/** Post a message in a channel as the bot (needs the bot token). Errors are logged, never thrown. */
+export async function postToChannel(botToken: string, channelId: string, body: MessageBody, files: FileUpload[] = []): Promise<boolean> {
+  const url = `https://discord.com/api/v10/channels/${channelId}/messages`;
+  const payload: Record<string, unknown> = { ...body, allowed_mentions: body.allowed_mentions ?? NO_PINGS };
+  const auth = { authorization: `Bot ${botToken}` };
+  try {
+    const res = await fetch(
+      url,
+      files.length
+        ? { method: "POST", headers: auth, body: withFiles(payload, payload, files) }
+        : { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: JSON.stringify(payload) },
+    );
+    if (!res.ok) console.error("Posting to channel failed", res.status, await res.text());
+    return res.ok;
+  } catch (err) {
+    console.error("Posting to channel failed", err);
+    return false;
+  }
 }
 
 export function button(customId: string, label: string, style: 1 | 2 | 3 | 4 = 1) {
