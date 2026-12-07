@@ -5,6 +5,7 @@
 
 import { DiscordSDK } from "@discord/embedded-app-sdk";
 import { Chess, type Square } from "chess.js";
+import { VALUE, lostPieces } from "./graveyard";
 
 type Color = "w" | "b";
 
@@ -303,6 +304,18 @@ function fmtDue(at: number): string {
   return h >= 24 ? `in ${Math.round(h / 24)} day${Math.round(h / 24) === 1 ? "" : "s"}` : h >= 1 ? `in ${Math.round(h)} h` : `in ${Math.ceil(ms / 60_000)} min`;
 }
 
+// ---------- Graveyard ----------
+
+/** The graveyard next to a player: their lost pieces, and "+N" if they're ahead on material. */
+function graveyard(fen: string, col: Color): string {
+  const lost = lostPieces(fen);
+  const score = (c: Color) => lost[c].reduce((n, t) => n + VALUE[t], 0);
+  const lead = score(col === "w" ? "b" : "w") - score(col);
+  const icons = lost[col].map((t) => `<img src="pieces/${col}${t}.png" alt="${t}">`).join("");
+  if (!icons && lead <= 0) return "";
+  return `<div class="grave">${icons}${lead > 0 ? `<span class="lead">+${lead}</span>` : ""}</div>`;
+}
+
 const REASONS: Record<string, string> = {
   checkmate: "by checkmate", stalemate: "by stalemate", repetition: "by repetition", "fifty-move": "by the 50-move rule",
   insufficient: "(not enough pieces to mate)", resign: "by resignation", timeout: "on time", agreement: "by agreement",
@@ -342,7 +355,7 @@ function renderSide(): void {
     const delta = col === "w" ? g.whiteDelta : g.blackDelta;
     const d = delta != null ? ` <small>${delta >= 0 ? "+" : "−"}${Math.abs(delta)}</small>` : "";
     const dot = `<span class="turn" style="background:${col === "w" ? "#fafafa" : "#1c1c1c"};border:1px solid #777"></span>`;
-    return `<div class="player"><div class="row" style="min-width:0">${dot}<span class="name">${esc(pl.name)}${tag}${d}</span></div>${clockFor(col)}</div>`;
+    return `<div class="player"><div class="row" style="min-width:0">${dot}<span class="name">${esc(pl.name)}${tag}${d}</span></div>${clockFor(col)}</div>${graveyard(shown().fen, col)}`;
   };
   const top: Color = boardFlipped() ? "w" : "b";
   let status: string;
