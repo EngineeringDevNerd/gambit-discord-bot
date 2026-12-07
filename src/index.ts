@@ -6,9 +6,12 @@ import { checkTimeZone } from "./clock";
 import { InteractionType, ResponseType, autocompleteResult, json, reply, verifySignature, type Interaction } from "./discord";
 import { handleAutocomplete, handleCommand, handleComponent, sweep, type Ctx } from "./handlers";
 import { respondInTime } from "./respond";
+import { handleApi, type ActivityEnv } from "./activity";
 
-export interface Env {
+export interface Env extends ActivityEnv {
   DB: D1Database;
+  /** The board app's web page and pictures (public/). */
+  ASSETS: Fetcher;
   /** From the Discord Developer Portal, "General Information" page. */
   DISCORD_PUBLIC_KEY: string;
   /** Time zone whose midnight starts a new daily puzzle, from wrangler.toml. Default America/Chicago. */
@@ -17,10 +20,17 @@ export interface Env {
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-    if (request.method === "GET") {
-      return new Response("Gambit is running. Point Discord's Interactions Endpoint URL here.");
+    // Discord's proxy may pass board-app requests through with a /.proxy prefix.
+    const url = new URL(request.url);
+    const path = url.pathname.replace(/^\/\.proxy(?=\/)/, "");
+    if (path.startsWith("/api/")) return handleApi(request, env, path, ctx);
+    if (path === "/health") return new Response("Gambit is running. Point Discord's Interactions Endpoint URL at the main address.");
+    if (request.method === "GET" || request.method === "HEAD") {
+      // The board app: index.html, app.js, piece pictures.
+      if (path !== url.pathname) url.pathname = path;
+      return env.ASSETS.fetch(new Request(url, request));
     }
-    if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
+    if (request.method !== "POST" || path !== "/") return new Response("Not found", { status: 404 });
 
     const body = await request.text();
     const ok = await verifySignature(

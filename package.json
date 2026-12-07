@@ -7,20 +7,23 @@
     "applicationId": "1579233595422146743"
   },
   "scripts": {
-    "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
+    "dev": "npm run build && wrangler dev",
+    "deploy": "npm run build && wrangler deploy",
     "register": "node scripts/register-commands.mjs",
     "db:migrate": "wrangler d1 migrations apply gambit --remote",
     "db:migrate:local": "wrangler d1 migrations apply gambit --local",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p activity",
+    "build": "esbuild activity/main.ts --bundle --minify --format=esm --target=es2020 --outfile=public/app.js"
   },
   "dependencies": {
+    "@discord/embedded-app-sdk": "^2.5.0",
     "chess.js": "^1.4.0"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261129.1",
     "@types/node": "^22.20.7",
+    "esbuild": "^0.28.2",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2",
     "wrangler": "^4.169.0"

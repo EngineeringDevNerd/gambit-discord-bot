@@ -7,6 +7,8 @@ compatibility_date = "2026-11-01"
 # America/New_York or Europe/London.
 [vars]
 DAILY_TIME_ZONE = "America/Chicago"
+# Your Discord Application ID (General Information page). The board app signs players in with it.
+DISCORD_APPLICATION_ID = "1579233595422146743"
 
 [[d1_databases]]
 binding = "DB"
@@ -23,3 +25,11 @@ crons = ["*/10 * * * *"]
 # Keep the bot's logs so you can read them later in the Cloudflare dashboard.
 [observability]
 enabled = true
+
+# The drag-and-drop board app (a Discord Activity): the web page in public/.
+# npm run deploy builds public/app.js first. The Worker answers every request
+# itself (Discord's commands, the app's /api/), and hands the rest to these files.
+[assets]
+directory = "public"
+binding = "ASSETS"
+run_worker_first = true

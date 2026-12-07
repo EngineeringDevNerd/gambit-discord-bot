@@ -7,6 +7,8 @@ Chess for your Discord server, played with slash commands.
 - **Puzzles**: a **daily puzzle** that's the same for everyone and changes at midnight Central, plus **random puzzles** picked around your puzzle rating. Puzzles come from [Lichess](https://lichess.org/training).
 - **Ratings**: rated games use Elo, starting at 1200. Puzzles have their own rating, starting at 1500. `/stats` and `/leaderboard` show how everyone's doing.
 
+- **Drag-and-drop board**: press **Open board** under any game (or use `/gambit open`) and a real chessboard opens right inside Discord. Drag pieces (or tap one, then tap where it goes) to move.
+
 Every move posts a fresh picture of the board, with the last move highlighted and the king shown in red when it's in check.
 
 The bot runs on Cloudflare Workers and stores games in Cloudflare D1. Both are free for a bot this size.
@@ -31,6 +33,16 @@ The bot runs on Cloudflare Workers and stores games in Cloudflare D1. Both are f
 | `/puzzle giveup` | Show the answer |
 | `/stats` | Your rating, record, bot results and puzzle stats. Add `player:` for someone else |
 | `/leaderboard` | This server's top players. `by:` rating, wins, or puzzle rating |
+
+### The drag-and-drop board
+
+Press **Open board** under any game the bot posts, or type `/gambit open`. A chessboard opens inside Discord, on desktop, mobile, or in the browser.
+
+- Drag a piece to move it, or tap a piece and then tap a square. Legal moves show as dots. Pawns that reach the end let you pick a piece.
+- It shows your games in that channel. If you're not playing, you can watch other people's games there. The **+ New** tab starts a bot game or a puzzle.
+- It updates by itself within a couple of seconds when your opponent moves, and live clocks tick down on screen.
+- Moves you make on the board are posted in the channel just like `/move`, so everyone can follow along and your opponent still gets pinged. You can switch between the board and slash commands whenever you like.
+- **Offer draw**, **Resign** (tap twice, so you can't resign by accident) and **Flip board** sit beside the board.
 
 ### How games work
 
@@ -149,13 +161,36 @@ Once that's done you can reset the bot token in the Developer Portal. The bot it
 
 Try `/gambit bot level:1`, then `/move e4`. Or `/puzzle daily`.
 
+### Step 9: Turn on the drag-and-drop board
+
+This is a few one-time settings in the Discord Developer Portal, plus two secrets for Cloudflare.
+
+1. **Bot permissions.** In **Installation → Default Install Settings → Guild Install**, add the scope `bot` next to `applications.commands`. Under **Permissions**, pick **View Channels**, **Send Messages** and **Attach Files**. Click **Save Changes**, then open the **Install Link** again and authorize it for your server. (The bot needs these to post moves made on the board.)
+2. **Client secret.** On the **OAuth2** page, click **Reset Secret** and copy it. While you're there, under **Redirects**, add `https://127.0.0.1` and save (Discord requires one redirect, even though the board doesn't use it). Then run:
+   ```powershell
+   npx wrangler secret put DISCORD_CLIENT_SECRET
+   ```
+   and paste the secret.
+3. **Bot token.** On the **Bot** page, click **Reset Token**, copy it, then run:
+   ```powershell
+   npx wrangler secret put DISCORD_BOT_TOKEN
+   ```
+   and paste it. This one stays stored in Cloudflare (encrypted, and only the bot can read it). If you reset the token later, run this command again with the new one, or moves made on the board won't show up in the channel.
+4. **Activities.** In the left menu click **Activities → URL Mappings**. Set the **Root Mapping** (prefix `/`) target to your bot's address **without** `https://`, like `gambit-discord-bot.your-name.workers.dev`. Save. Then go to **Activities → Settings**, turn on **Enable Activities**, and save.
+5. **Commands.** Register the commands again (Step 7's command, with `DISCORD_GUILD_ID`) so `/gambit open` shows up. You can use the same bot token you just stored.
+
+Now press **Open board** under a game, or type `/gambit open`. The first time, Discord asks you to authorize Gambit. Click **Authorize**.
+
 ## Updating the bot
 
 ```sh
 git pull
+npm install
 npm run db:migrate
 npm run deploy
 ```
+
+`npm install` picks up any new packages (only needed when an update adds some, but it's harmless). `npm run deploy` also rebuilds the board app.
 
 If an update changes the commands, run the Step 7 register command again too (with `DISCORD_GUILD_ID` set, since a server copy of the commands overrides the global one). The pull request will say when.
 
@@ -169,6 +204,10 @@ The daily puzzle changes at midnight in the zone set in `wrangler.toml` (`DAILY_
 - **Commands don't show up**: register again with `DISCORD_GUILD_ID` set, then fully restart Discord.
 - **"The application did not respond"**: run `npx wrangler tail` and try again to see the error. "no such table" means you need `npm run db:migrate`.
 - **The bot plays badly at Master level**: chess-api.com is probably down, and the bot is using its fallback. `npx wrangler tail` will show `chess-api.com failed`.
+- **The board says "Open Gambit's board from Discord"**: you opened the bot's address in a normal browser. The board only works inside Discord.
+- **The board shows "Couldn't sign in" or "isn't set up yet"**: check Step 9's client secret and the `https://127.0.0.1` redirect.
+- **Moves on the board don't show up in the channel**: the bot token secret is missing or was reset (Step 9.3), or the bot lacks Send Messages / Attach Files in that channel (Step 9.1). `npx wrangler tail` shows which.
+- **"Open board" does nothing or shows an error**: Activities aren't turned on, or the URL mapping is wrong (Step 9.4).
 - **`/puzzle` says it can't reach Lichess**: Lichess is down or slow. Try again in a minute.
 
 ## How it works
@@ -177,7 +216,8 @@ Discord sends each slash command to the Worker's web address. The Worker checks 
 
 ```
 src/
-  index.ts      Receives requests from Discord; the 10-minute timer
+  index.ts      Receives requests from Discord and the board app; the 10-minute timer
+  activity.ts   The board app's server side: sign-in, game state, moves
   handlers.ts   What each command, button and autocomplete does
   chess.ts      Move parsing and game endings, on top of chess.js
   clock.ts      Time controls, Elo, and the daily-puzzle day
@@ -189,9 +229,12 @@ src/
   db.ts         Database reads and writes
   discord.ts    Small helpers for Discord's API
   respond.ts    Makes sure Discord always gets an answer within 3 seconds
+activity/
+  main.ts       The board app itself (built into public/app.js)
+public/         The board app's page and piece pictures
 scripts/
   register-commands.mjs   Registers the slash commands with Discord
-  make-pieces.py          Redraws the pieces in pieces.ts (only to change their look)
+  make-pieces.py          Redraws the pieces (pieces.ts and public/pieces/), only to change their look
 migrations/     Database tables (npm run db:migrate)
 ```
 

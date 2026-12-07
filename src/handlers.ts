@@ -7,7 +7,7 @@ import {
 import { TIME_CONTROLS, clocksAfterMove, clocksNow, dayKey, deadline, eloDelta, formatClock, isLive, timeControl } from "./clock";
 import { BOT_ID, Store, type Game, type Player, type PuzzleRun } from "./db";
 import {
-  autocompleteResult, button, displayName, followUp, getChannelId, getUser, readOptions, reply, resolvedName, row, updateMessage,
+  ResponseType, autocompleteResult, button, displayName, followUp, getChannelId, getUser, readOptions, reply, resolvedName, row, updateMessage,
   type FileUpload, type Interaction, type Reply,
 } from "./discord";
 import { BOT_LEVELS, botAcceptsDraw, botLevel, botMove, botName } from "./engine";
@@ -23,6 +23,8 @@ export interface Ctx {
   timeZone: string;
   /** Run a job after the reply is sent (e.g. a public "solved it" note). */
   later: (task: () => Promise<unknown>) => void;
+  /** Post a public note in the channel. Default: a follow-up to the interaction. The board app posts with the bot token instead. */
+  announce?: (content: string) => Promise<void>;
   now: number;
   fetcher?: Fetcher;
   rand?: () => number;
@@ -194,9 +196,12 @@ export function renderGame(g: Game, now: number, event = "", opts: { viewer?: Co
   return { content: lines.join("\n"), files, ping };
 }
 
+/** The button under every board that opens the drag-and-drop board app. */
+export const openBoardRow = () => row(button("open", "Open board", 2));
+
 function gameReply(g: Game, now: number, event = ""): Reply {
   const r = renderGame(g, now, event);
-  return reply(r.content, { files: r.files, ping: r.ping });
+  return reply(r.content, { files: r.files, ping: r.ping, components: g.status === "active" ? [openBoardRow()] : [] });
 }
 
 /** Load your game in this channel, ending it first if the clock ran out. */
@@ -227,6 +232,7 @@ export async function handleCommand(ctx: Ctx): Promise<Reply> {
         case "draw": return draw(ctx);
         case "cancel": return cancelChallenge(ctx);
         case "games": return listGames(ctx);
+        case "open": return { type: ResponseType.LAUNCH_ACTIVITY };
         default: return private_(HELP);
       }
     case "move": return move(ctx, values.move ?? "");
@@ -403,6 +409,7 @@ async function move(ctx: Ctx, input: string): Promise<Reply> {
 
 export async function handleComponent(ctx: Ctx): Promise<Reply> {
   const [action, id] = (ctx.interaction.data?.custom_id ?? "").split(":");
+  if (action === "open") return { type: ResponseType.LAUNCH_ACTIVITY };
   if (action !== "accept" && action !== "decline") return private_("That button doesn't do anything anymore.");
   const g = await ctx.store.getGame(id);
   if (!g || g.status !== "challenge") return private_("This challenge isn't open anymore.");
@@ -444,7 +451,7 @@ export async function handleComponent(ctx: Ctx): Promise<Reply> {
   if (tc.baseMs !== undefined) g.white_ms = g.black_ms = tc.baseMs;
   if (!(await ctx.store.saveGame(g))) return private_("Someone else got there first.");
   const r = renderGame(g, ctx.now, `${me} accepted! Make your moves with \`/move\`.`);
-  return updateMessage(r.content, { files: r.files, ping: [g.challenger_id] });
+  return updateMessage(r.content, { files: r.files, ping: [g.challenger_id], components: [openBoardRow()] });
 }
 
 // ---------- Autocomplete ----------
@@ -481,7 +488,7 @@ function puzzleReply(run: PuzzleRun, rating: number, event: string): Reply {
   const last = run.last_move ? ([run.last_move.slice(0, 2), run.last_move.slice(2, 4)] as [string, string]) : null;
   const png = boardPicture({ board: boardCells(chess), flipped: startColor === "b", lastMove: last, check: checkSquare(chess) });
   const title = run.kind === "daily" ? `🧩 **Daily puzzle** (${run.day})` : "🧩 **Puzzle**";
-  return reply(`${title} · rated ${rating}\n${event}`, { ephemeral: true, files: [{ name: "puzzle.png", data: png }] });
+  return reply(`${title} · rated ${rating}\n${event}`, { ephemeral: true, files: [{ name: "puzzle.png", data: png }], components: run.status === "active" ? [openBoardRow()] : [] });
 }
 
 async function loadPuzzle(ctx: Ctx, kind: "daily" | "random", player: Player) {
@@ -577,7 +584,8 @@ const ratingNote = (run: PuzzleRun, player: Player) =>
 
 function announceDaily(ctx: Ctx, name: string, solved: boolean): void {
   // A public note with no spoilers, so others know to try it.
-  ctx.later(() => followUp(ctx.interaction, solved ? `🧩 **${name}** solved today's puzzle! ✅ Try it with \`/puzzle daily\`.` : `🧩 **${name}** missed today's puzzle. ❌ Can you do better? \`/puzzle daily\``));
+  const say = (content: string) => (ctx.announce ? ctx.announce(content) : followUp(ctx.interaction, content));
+  ctx.later(() => say(solved ? `🧩 **${name}** solved today's puzzle! ✅ Try it with \`/puzzle daily\`.` : `🧩 **${name}** missed today's puzzle. ❌ Can you do better? \`/puzzle daily\``));
 }
 
 async function solve(ctx: Ctx, input: string): Promise<Reply> {
